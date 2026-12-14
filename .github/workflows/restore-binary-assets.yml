@@ -1,0 +1,40 @@
+name: restore-binary-assets
+on:
+  push:
+    branches: [main]
+    paths: ['_bin/**']
+  workflow_dispatch:
+permissions:
+  contents: write
+  pages: write
+jobs:
+  restore:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decode binary assets
+        run: |
+          set -e
+          base64 -d _bin/figtree-400.woff2.b64 > fonts/figtree-400.woff2
+          base64 -d _bin/fraunces-500-italic.woff2.b64 > fonts/fraunces-500-italic.woff2
+          base64 -d _bin/fraunces-500.woff2.b64 > fonts/fraunces-500.woff2
+          base64 -d _bin/og.jpg.b64 > og.jpg
+          echo "8f98dd642986f1fa39c45b89665a57372897c235b36028e0e4a136e43dc5f8ab  fonts/figtree-400.woff2" | sha256sum -c -
+          echo "f7bb788a9bd23361b409404dc5416284ead3c969bfa6816c6e3292617f298e44  fonts/fraunces-500-italic.woff2" | sha256sum -c -
+          echo "7975c1ef7caf89d0606dd985d35abe31a619c19262cf13f5a05938cc68fb27b2  fonts/fraunces-500.woff2" | sha256sum -c -
+          echo "b9cc5bd7d9c6405c1d2ec8aa6279190ea27008e50f24c402ba3f04c6566be3e4  og.jpg" | sha256sum -c -
+      - name: Commit decoded assets and clean up
+        run: |
+          set -e
+          git rm -r -q _bin .github/workflows/restore-binary-assets.yml
+          git add fonts/figtree-400.woff2 fonts/fraunces-500-italic.woff2 fonts/fraunces-500.woff2 og.jpg
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Add binary site assets (fonts, og image)"
+          git push origin HEAD:main
+      - name: Try to enable GitHub Pages from main
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api -X POST repos/jsphhemanth/hemanth-sings/pages -f "source[branch]=main" -f "source[path]=/" || gh api repos/jsphhemanth/hemanth-sings/pages || true
